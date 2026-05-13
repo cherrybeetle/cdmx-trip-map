@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CDMX Recs Map · June 2026</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; font-family: -apple-system, BlinkMacSystemFont, "SF Pro", "Helvetica Neue", sans-serif; }
+  #map { height: 100vh; width: 100vw; }
+  .legend {
+    background: rgba(255,255,255,0.96);
+    padding: 12px 14px;
+    border-radius: 10px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.15);
+    font-size: 12.5px;
+    line-height: 1.7;
+    max-height: 85vh;
+    overflow-y: auto;
+  }
+  .legend h4 { margin: 0 0 8px 0; font-size: 13px; font-weight: 600; }
+  .legend .row { display: flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; }
+  .legend .row.off { opacity: 0.35; }
+  .legend .dot {
+    width: 14px; height: 14px; border-radius: 50%;
+    border: 2px solid white; box-shadow: 0 0 0 1px rgba(0,0,0,0.25);
+    flex-shrink: 0;
+  }
+  .legend .count { color: #888; font-size: 11px; margin-left: 4px; }
+  .legend .hint { font-size: 10.5px; color: #999; margin-top: 8px; padding-top: 8px; border-top: 1px solid #eee; }
+  .leaflet-popup-content { font-size: 13px; line-height: 1.5; margin: 10px 12px; min-width: 160px; }
+  .leaflet-popup-content b { font-size: 14px; }
+  .leaflet-popup-content .nhood { color: #888; font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; }
+  .leaflet-popup-content .note { color: #444; margin-top: 4px; }
+  .leaflet-popup-content a { color: #2563eb; text-decoration: none; font-size: 12px; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const CATS = {
+  coffee:    { color: "#6F4E37", emoji: "☕", label: "Coffee" },
+  breakfast: { color: "#F59E0B", emoji: "🍳", label: "Breakfast" },
+  tacos:     { color: "#DC2626", emoji: "🌮", label: "Tacos / Casual" },
+  dinner:    { color: "#7C3AED", emoji: "🍽️", label: "Lunch / Dinner" },
+  tasting:   { color: "#CA8A04", emoji: "⭐", label: "Tasting (Top 50)" },
+  vibe:      { color: "#DB2777", emoji: "🌃", label: "Cool-Vibe Dinner" },
+  pizza:     { color: "#65A30D", emoji: "🍕", label: "Pizza" },
+  bar:       { color: "#1E3A8A", emoji: "🍸", label: "Bars" },
+  rooftop:   { color: "#0D9488", emoji: "🌆", label: "Rooftops / Clubs" },
+  sight:     { color: "#16A34A", emoji: "🎨", label: "Sights" },
+  veg:       { color: "#84CC16", emoji: "🥗", label: "Vegetarian" }
+};
+
+const places = [
+  // Coffee
+  {name:"Panaderia Rosetta",lat:19.4173,lng:-99.1635,cat:"coffee",nh:"Roma",note:"Colima 179 — fig croissant + pan de guava"},
+  {name:"Quentin",lat:19.4135,lng:-99.1745,cat:"coffee",nh:"Condesa"},
+  {name:"Blend Station",lat:19.4140,lng:-99.1735,cat:"coffee",nh:"Condesa"},
+  {name:"Forte",lat:19.4180,lng:-99.1680,cat:"coffee",nh:"Roma"},
+  {name:"Cucurucho",lat:19.4190,lng:-99.1640,cat:"coffee",nh:"Roma"},
+  {name:"Baveno",lat:19.4145,lng:-99.1720,cat:"coffee",nh:"Condesa"},
+  {name:"Paradigma",lat:19.4115,lng:-99.1770,cat:"coffee",nh:"Condesa"},
+  {name:"Almanegra",lat:19.4200,lng:-99.1645,cat:"coffee",nh:"Roma"},
+  {name:"Chiquitito",lat:19.4150,lng:-99.1740,cat:"coffee",nh:"Condesa"},
+
+  // Breakfast
+  {name:"Lalo!",lat:19.4170,lng:-99.1665,cat:"breakfast",nh:"Roma",note:"Zacatecas 173 — best french toast (Maximo chef)"},
+  {name:"Niddo",lat:19.4257,lng:-99.1655,cat:"breakfast",nh:"Juárez",note:"Dresde 2 — best breakfast in CDMX"},
+  {name:"Lardo",lat:19.4112,lng:-99.1760,cat:"breakfast",nh:"Condesa"},
+  {name:"Casa del Fuego",lat:19.4160,lng:-99.1670,cat:"breakfast",nh:"Roma"},
+  {name:"Freims",lat:19.4148,lng:-99.1720,cat:"breakfast",nh:"Condesa"},
+  {name:"Bou",lat:19.4250,lng:-99.1750,cat:"breakfast",nh:"Anzures"},
+  {name:"Seda Tour",lat:19.3488,lng:-99.1620,cat:"breakfast",nh:"Coyoacán",note:"Aurora 1"},
+  {name:"El Hidalguense",lat:19.4082,lng:-99.1660,cat:"breakfast",nh:"Roma Sur",note:"Campeche 155 — Fri–Sun, BBQ tacos"},
+
+  // Tacos
+  {name:"Contramar",lat:19.4222,lng:-99.1652,cat:"tacos",nh:"Roma",note:"★ Durango 200 — tuna tostada + fish a la talla"},
+  {name:"Orinoco",lat:19.4244,lng:-99.1620,cat:"tacos",nh:"Juárez"},
+  {name:"Cariñito",lat:19.4150,lng:-99.1640,cat:"tacos",nh:"Roma"},
+  {name:"Páramo",lat:19.4135,lng:-99.1605,cat:"tacos",nh:"Roma",note:"Parnita owner"},
+  {name:"Expendio Maíz Sin Nombre",lat:19.4180,lng:-99.1655,cat:"tacos",nh:"Roma"},
+  {name:"Campobaja",lat:19.4170,lng:-99.1655,cat:"tacos",nh:"Roma"},
+  {name:"Parnita",lat:19.4133,lng:-99.1610,cat:"tacos",nh:"Roma",note:"Yucatán 84"},
+  {name:"Three Galleons",lat:19.4168,lng:-99.1610,cat:"tacos",nh:"Roma",note:"Jalapa 117 — seafood tacos"},
+  {name:"El Califa",lat:19.4080,lng:-99.1780,cat:"tacos",nh:"Condesa",note:"Altata 22 — late night"},
+  {name:"Los Panchos",lat:19.4339,lng:-99.1947,cat:"tacos",nh:"Polanco",note:"Tolstoi 9 — cecina + horchata"},
+  {name:"Turix",lat:19.4316,lng:-99.1980,cat:"tacos",nh:"Polanco",note:"Castelar 212 — cochinita Yucatán"},
+  {name:"La Coyoacana",lat:19.3508,lng:-99.1639,cat:"tacos",nh:"Coyoacán",note:"Higuera 14 — cantina"},
+
+  // Lunch/Dinner
+  {name:"Maximo Bistrot",lat:19.4159,lng:-99.1640,cat:"dinner",nh:"Roma",note:"Tonalá 133 — casual but amazing"},
+  {name:"Rosetta",lat:19.4173,lng:-99.1640,cat:"dinner",nh:"Roma",note:"Colima 166 — Italian"},
+  {name:"Casa Virginia",lat:19.4146,lng:-99.1632,cat:"dinner",nh:"Roma",note:"Monterrey 116 — Mónica Patiño"},
+  {name:"Fonda Fina",lat:19.4185,lng:-99.1632,cat:"dinner",nh:"Roma",note:"Medellín 79 — Quintonil chef"},
+  {name:"Huset",lat:19.4173,lng:-99.1670,cat:"dinner",nh:"Roma",note:"Colima 256 — fusion"},
+  {name:"Meroma",lat:19.4174,lng:-99.1635,cat:"dinner",nh:"Roma",note:"chef counter"},
+  {name:"Em",lat:19.4160,lng:-99.1620,cat:"dinner",nh:"Roma",note:"kaiseki-Mexican, intimate"},
+  {name:"Sartoria",lat:19.4155,lng:-99.1632,cat:"dinner",nh:"Roma"},
+  {name:"Blanco Colima",lat:19.4175,lng:-99.1638,cat:"dinner",nh:"Roma"},
+  {name:"La Docena",lat:19.4185,lng:-99.1648,cat:"dinner",nh:"Roma"},
+  {name:"Azul Histórico",lat:19.4330,lng:-99.1352,cat:"dinner",nh:"Centro"},
+  {name:"Martínez",lat:19.4150,lng:-99.1650,cat:"dinner",nh:"Roma"},
+  {name:"Kosho",lat:19.4170,lng:-99.1650,cat:"dinner",nh:"Roma"},
+  {name:"Niich",lat:19.4180,lng:-99.1665,cat:"dinner",nh:"Roma"},
+  {name:"Amaya",lat:19.4280,lng:-99.1597,cat:"dinner",nh:"Juárez",note:"Gral. Prim 95"},
+  {name:"Sonia",lat:19.4262,lng:-99.1641,cat:"dinner",nh:"Juárez",note:"Oxford 23"},
+  {name:"Ellys",lat:19.4243,lng:-99.1633,cat:"dinner",nh:"Juárez",note:"Hamburg 310"},
+
+  // Tasting
+  {name:"Pujol",lat:19.4297,lng:-99.1968,cat:"tasting",nh:"Polanco",note:"World Top 50"},
+  {name:"Quintonil",lat:19.4339,lng:-99.1953,cat:"tasting",nh:"Polanco",note:"World Top 50"},
+  {name:"Biko",lat:19.4308,lng:-99.1947,cat:"tasting",nh:"Polanco",note:"World Top 50"},
+
+  // Cool Vibe
+  {name:"Café de Nadie",lat:19.4140,lng:-99.1615,cat:"vibe",nh:"Roma"},
+  {name:"Taverna",lat:19.4135,lng:-99.1733,cat:"vibe",nh:"Condesa"},
+  {name:"Botánico",lat:19.4115,lng:-99.1770,cat:"vibe",nh:"Condesa"},
+  {name:"Caimán",lat:19.4160,lng:-99.1635,cat:"vibe",nh:"Roma"},
+  {name:"Polpo",lat:19.4148,lng:-99.1645,cat:"vibe",nh:"Roma"},
+  {name:"Gypsy",lat:19.4155,lng:-99.1730,cat:"vibe",nh:"Condesa"},
+  {name:"Tigre Silencioso",lat:19.4180,lng:-99.1672,cat:"vibe",nh:"Roma"},
+  {name:"Porco Rosso",lat:19.4178,lng:-99.1620,cat:"vibe",nh:"Roma",note:"Plaza Luis Cabrera — corn + deep fried oreos"},
+
+  // Pizza
+  {name:"Pizza Felix",lat:19.4185,lng:-99.1614,cat:"pizza",nh:"Roma",note:"Obregón 64"},
+  {name:"Milks Pizzeria",lat:19.4180,lng:-99.1632,cat:"pizza",nh:"Roma",note:"Colima 159"},
+  {name:"Leo's Pizza",lat:19.3500,lng:-99.1625,cat:"pizza",nh:"Coyoacán"},
+
+  // Bars
+  {name:"Handshake",lat:19.4267,lng:-99.1611,cat:"bar",nh:"Juárez",note:"★ World #1 — 예약 필수"},
+  {name:"Hanky Panky",lat:19.4322,lng:-99.1635,cat:"bar",nh:"Juárez",note:"classic speakeasy"},
+  {name:"Xaman Bar",lat:19.4248,lng:-99.1665,cat:"bar",nh:"Juárez"},
+  {name:"Tokyo Music Bar",lat:19.4180,lng:-99.1672,cat:"bar",nh:"Roma"},
+  {name:"Ololo",lat:19.4172,lng:-99.1660,cat:"bar",nh:"Roma"},
+  {name:"Casa Prunes",lat:19.4250,lng:-99.1645,cat:"bar",nh:"Juárez"},
+  {name:"Artemisia",lat:19.4158,lng:-99.1645,cat:"bar",nh:"Roma",note:"Tonalá 23 — small cocktail bar"},
+  {name:"The Underground",lat:19.4178,lng:-99.1685,cat:"bar",nh:"Condesa",note:"Obregón 298 — mezcal"},
+  {name:"Corazón de Maguey",lat:19.3515,lng:-99.1620,cat:"bar",nh:"Coyoacán",note:"tequila + mezcal"},
+  {name:"Parker & Lenox",lat:19.4304,lng:-99.1652,cat:"bar",nh:"Juárez",note:"Milán 14 — Jazz, 예약 필수"},
+
+  // Rooftops
+  {name:"Toledo Rooftop",lat:19.4322,lng:-99.1411,cat:"rooftop",nh:"Centro"},
+  {name:"Supra",lat:19.4178,lng:-99.1675,cat:"rooftop",nh:"Roma"},
+  {name:"Departamento",lat:19.4185,lng:-99.1655,cat:"rooftop",nh:"Juárez"},
+  {name:"Jardin Paraíso",lat:19.4140,lng:-99.1638,cat:"rooftop",nh:"Roma"},
+  {name:"Leonor",lat:19.4170,lng:-99.1665,cat:"rooftop",nh:"Roma"},
+  {name:"Cafe Paraiso",lat:19.4145,lng:-99.1640,cat:"rooftop",nh:"Roma"},
+  {name:"Antro Juan",lat:19.4250,lng:-99.1635,cat:"rooftop",nh:"Juárez"},
+
+  // Sights
+  {name:"Museo Frida Kahlo",lat:19.3551,lng:-99.1622,cat:"sight",nh:"Coyoacán",note:"★ Casa Azul — 예약 필수"},
+  {name:"Museo Nacional de Antropología",lat:19.4259,lng:-99.1864,cat:"sight",nh:"Chapultepec",note:"★ 반나절짜리"},
+  {name:"Castillo de Chapultepec",lat:19.4202,lng:-99.1819,cat:"sight",nh:"Chapultepec"},
+  {name:"Palacio de Bellas Artes",lat:19.4352,lng:-99.1413,cat:"sight",nh:"Centro"},
+  {name:"San Ildefonso",lat:19.4368,lng:-99.1352,cat:"sight",nh:"Centro"},
+  {name:"Zócalo",lat:19.4326,lng:-99.1332,cat:"sight",nh:"Centro"},
+  {name:"Ángel de la Independencia",lat:19.4270,lng:-99.1677,cat:"sight",nh:"Reforma"},
+  {name:"Mercado de Coyoacán",lat:19.3517,lng:-99.1612,cat:"sight",nh:"Coyoacán"},
+  {name:"Avenida Masaryk",lat:19.4339,lng:-99.1955,cat:"sight",nh:"Polanco",note:"shopping"},
+  {name:"Antara",lat:19.4419,lng:-99.2014,cat:"sight",nh:"Polanco",note:"mall"},
+
+  // Veg
+  {name:"Pan Comido",lat:19.4150,lng:-99.1645,cat:"veg",nh:"Roma"},
+  {name:"Frutos Prohibidos",lat:19.4118,lng:-99.1740,cat:"veg",nh:"Condesa"},
+  {name:"Aura Vegana",lat:19.3500,lng:-99.1610,cat:"veg",nh:"Coyoacán"}
+];
+
+const map = L.map('map', { zoomControl: true }).setView([19.4180, -99.1665], 14);
+
+L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+  attribution: '&copy; OpenStreetMap &copy; CARTO',
+  subdomains: 'abcd', maxZoom: 19
+}).addTo(map);
+
+const layers = {};
+Object.keys(CATS).forEach(k => layers[k] = L.layerGroup().addTo(map));
+
+const counts = {};
+places.forEach(p => {
+  counts[p.cat] = (counts[p.cat] || 0) + 1;
+  const c = CATS[p.cat];
+  const marker = L.circleMarker([p.lat, p.lng], {
+    radius: 8, fillColor: c.color, color: "#fff", weight: 2, opacity: 1, fillOpacity: 0.9
+  });
+  const mapsURL = `https://www.google.com/maps/search/${encodeURIComponent(p.name + ' CDMX')}`;
+  const note = p.note ? `<div class="note">${p.note}</div>` : '';
+  marker.bindPopup(`
+    <div class="nhood">${c.emoji} ${p.nh}</div>
+    <b>${p.name}</b>
+    ${note}
+    <div style="margin-top:6px;"><a href="${mapsURL}" target="_blank">Open in Google Maps →</a></div>
+  `);
+  marker.addTo(layers[p.cat]);
+});
+
+const legend = L.control({ position: 'topright' });
+legend.onAdd = function() {
+  const div = L.DomUtil.create('div', 'legend');
+  let html = '<h4>Categories</h4>';
+  Object.keys(CATS).forEach(k => {
+    const c = CATS[k];
+    html += `<div class="row" data-cat="${k}"><span class="dot" style="background:${c.color}"></span>${c.emoji} ${c.label}<span class="count">${counts[k]||0}</span></div>`;
+  });
+  html += `<div class="hint">클릭으로 카테고리 켜고 끄기 · 마커 클릭 = 상세</div>`;
+  div.innerHTML = html;
+  L.DomEvent.disableClickPropagation(div);
+  div.querySelectorAll('.row').forEach(row => {
+    row.addEventListener('click', () => {
+      const k = row.dataset.cat;
+      if (map.hasLayer(layers[k])) { map.removeLayer(layers[k]); row.classList.add('off'); }
+      else { map.addLayer(layers[k]); row.classList.remove('off'); }
+    });
+  });
+  return div;
+};
+legend.addTo(map);
+
+// Neighborhood label overlays (subtle)
+const nhoodLabels = [
+  {name:"ROMA", lat:19.4172, lng:-99.1632},
+  {name:"CONDESA", lat:19.4115, lng:-99.1760},
+  {name:"JUÁREZ", lat:19.4270, lng:-99.1645},
+  {name:"POLANCO", lat:19.4345, lng:-99.1955},
+  {name:"CHAPULTEPEC", lat:19.4220, lng:-99.1820},
+  {name:"CENTRO", lat:19.4340, lng:-99.1370},
+  {name:"COYOACÁN", lat:19.3515, lng:-99.1625}
+];
+nhoodLabels.forEach(n => {
+  L.marker([n.lat, n.lng], {
+    icon: L.divIcon({
+      className: 'nhood-label',
+      html: `<div style="background:rgba(255,255,255,0.7);padding:2px 8px;border-radius:4px;font-size:10px;font-weight:700;color:#555;letter-spacing:1px;white-space:nowrap;border:1px solid rgba(0,0,0,0.1);">${n.name}</div>`,
+      iconSize: [null, null]
+    }),
+    interactive: false,
+    zIndexOffset: -1000
+  }).addTo(map);
+});
+</script>
+</body>
+</html>
